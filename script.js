@@ -16,7 +16,7 @@ window.REUNI_CONFIG = {
   // ====== PEMBAYARAN MIDTRANS (Snap pop-up) ======
   midtrans: {
     mode: "sandbox",                     // "sandbox" = uji coba, "production" = uang sungguhan (setelah akun Midtrans aktif)
-    clientKey: "SB-Mid-client-XXXXXXXXXXXX"  // Client Key SAJA. Server Key JANGAN ditaruh di file ini
+    clientKey: "Mid-client-uASFai9EcUvVOKE_"  // Client Key SAJA. Server Key JANGAN ditaruh di file ini
   },
   // URL Web App Google Apps Script
   apiUrl: "https://script.google.com/macros/s/AKfycbze8uwcThkux-iSYzHquX9dXGodA6jNBpXd2qkLTq4F_FLgYI6bL9MDYMY0kGxE-wAB/exec"
