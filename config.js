@@ -9,9 +9,15 @@ window.REUNI_CONFIG = {
   tahunLulusAwal: 1990,                  // angkatan tertua yang tampil di pilihan
   tahunLulusAkhir: new Date().getFullYear(),
   kontakPanitiaNama: "Panitia Reuni",
-  kontakPanitiaWA: "082321662862",                   // format 628xxxxxxxxxx; kosong = tombol konfirmasi tidak tampil
-  linkGrupWA: "fhfhfhfhf",                        // tautan grup WhatsApp alumni; kosong = tombol tidak tampil
+  kontakPanitiaWA: "082321662862",                   // format 628xxxxxxxxxx atau 08xxxxxxxxxx; kosong = tombol konfirmasi tidak tampil
+  linkGrupWA: "https://chat.whatsapp.com/JSxljECYyxNBn0fXovFc4v",                        // isi tautan grup WhatsApp alumni (https://chat.whatsapp.com/...); kosong = tombol tidak tampil
   biayaInfo: "Kontribusi Rp150.000 per peserta",
+  biayaPerPeserta: 150000,               // hanya untuk tampilan total; nominal resmi dihitung ulang di Code.gs
+  // ====== PEMBAYARAN MIDTRANS (Snap pop-up) ======
+  midtrans: {
+    mode: "sandbox",                     // "sandbox" = uji coba, "production" = uang sungguhan (setelah akun Midtrans aktif)
+    clientKey: "SB-Mid-client-XXXXXXXXXXXX"  // Client Key SAJA. Server Key JANGAN ditaruh di file ini
+  },
   // URL Web App Google Apps Script
   apiUrl: "https://script.google.com/macros/s/AKfycbze8uwcThkux-iSYzHquX9dXGodA6jNBpXd2qkLTq4F_FLgYI6bL9MDYMY0kGxE-wAB/exec"
 };
