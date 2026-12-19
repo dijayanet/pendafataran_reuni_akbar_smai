@@ -1,10 +1,10 @@
-/* Pendaftaran Reuni Akbar — dengan pembayaran Midtrans Snap.
-   Logika tampilan saja. Nomor peserta DIBUAT oleh Code.gs (Apps Script) setelah pembayaran terverifikasi. */
+/* Pendaftaran Reuni Akbar — pembayaran transfer manual + unggah bukti.
+   Logika tampilan saja. Nomor peserta DIBUAT oleh Code.gs (Apps Script) setelah panitia menyetujui bukti transfer. */
 (function () {
   'use strict';
   var C = window.REUNI_CONFIG || {};
   var STORE_KEY = 'reuni_kode';
-  var state = { kode: null, token: null, redirectUrl: null, poll: null, checking: false, snapLoading: null };
+  var state = { kode: null, total: 0, lastStatus: null, poll: null, checking: false };
   var BASE_HINT = 'Termasuk pasangan dan anak yang ikut.';
 
   function $(id) { return document.getElementById(id); }
@@ -27,7 +27,9 @@
     '.nomor{font-size:2rem}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--g9);color:#fff;' +
     'padding:12px 20px;border-radius:14px;width:max-content;max-width:90vw;text-align:center;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50;animation:tin .3s ease-out}' +
     '@keyframes tin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}' +
-    '.cek{text-align:center;margin:0 0 14px;font-size:.92rem}.cek a{color:var(--g7);font-weight:600}';
+    '.cek{text-align:center;margin:0 0 14px;font-size:.92rem}.cek a{color:var(--g7);font-weight:600}' +
+    '.rek{text-align:left;background:var(--g1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}.rekrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:4px 0}' +
+    '.rekrow span{min-width:96px;color:var(--mut);font-size:.88rem}.btn.mini{padding:4px 10px;margin:0;font-size:.82rem}.up{text-align:left;margin:14px 0}.up input[type=file]{padding:9px}';
   document.head.appendChild(st);
 
   // ---------- API ----------
@@ -155,9 +157,8 @@
     var btn = $('kirim'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     apiPost(collect()).then(function (r) {
       if (!r.ok) { var er = new Error(r.error || 'Gagal menyimpan data.'); er.field = r.field; throw er; }
-      state.kode = r.kode; state.token = r.token || null; state.redirectUrl = r.redirectUrl || null; store(r.kode);
+      state.kode = r.kode; state.lastStatus = r.status; store(r.kode);
       showPending(r);
-      startPay();
     }).catch(function (e) {
       if (e.field && $(e.field)) { mark($(e.field), false); showProblems([e.field], e.message); goTo(e.field); } else showError(e.message);
     })
@@ -171,30 +172,61 @@
     s.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function setMsg(t, err) { var m = $('payMsg'); if (m) { m.textContent = t || ''; m.className = 'pay-msg' + (err ? ' err' : ''); } }
+  function rekeningHtml(total) {
+    var R = C.rekening || {};
+    return '<div class="rek">' +
+      '<div class="rekrow"><span>Bank</span><b>' + esc(R.bank || '') + (R.cabang ? ' <small>(' + esc(R.cabang) + ')</small>' : '') + '</b></div>' +
+      '<div class="rekrow"><span>No. rekening</span><b id="rekNo">' + esc(R.nomor || '') + '</b> <button class="btn alt mini" type="button" id="salinRek">Salin</button></div>' +
+      '<div class="rekrow"><span>Atas nama</span><b>' + esc(R.atasNama || '') + '</b></div>' +
+      '<div class="rekrow"><span>Nominal</span><b id="rekNom">' + rupiah(total) + '</b> <button class="btn alt mini" type="button" id="salinNom">Salin</button></div></div>';
+  }
+  function pasangSalin() {
+    var a = $('salinRek'), n = $('salinNom');
+    function salin(t, label) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast(label + ' disalin'); }, function () { toast('Salin manual: ' + t); }); }
+    if (a) a.addEventListener('click', function () { salin(String((C.rekening || {}).nomor || ''), 'Nomor rekening'); });
+    if (n) n.addEventListener('click', function () { salin(String(state.total || ''), 'Nominal'); });
+  }
   function showPending(r) {
-    panel('<div class="tick wait">⏳</div><h2 style="margin:0">Satu langkah lagi: pembayaran</h2>' +
-      '<p>Terima kasih, <strong>' + esc(r.nama) + '</strong>. Data Anda sudah tersimpan. Nomor peserta terbit otomatis setelah pembayaran ' +
-      '<strong>' + rupiah(r.total) + '</strong> (' + esc(r.jumlah) + ' peserta) berhasil.</p>' +
-      '<p>Kode pendaftaran Anda:</p><div class="kode">' + esc(r.kode) + '</div>' +
+    state.total = r.total;
+    var verif = r.status === 'MENUNGGU VERIFIKASI', tolak = r.status === 'DITOLAK';
+    var judul = verif ? 'Bukti transfer diterima' : (tolak ? 'Bukti belum dapat diterima' : 'Satu langkah lagi: transfer');
+    var isi = verif
+      ? '<p>Terima kasih, <strong>' + esc(r.nama) + '</strong>. Panitia sedang memeriksa bukti transfer Anda. Nomor peserta terbit setelah disetujui. Halaman ini otomatis terbarui, dan Anda juga bisa menutupnya lalu kembali dengan kode di bawah.</p>'
+      : '<p>Terima kasih, <strong>' + esc(r.nama) + '</strong>. Data Anda sudah tersimpan. Transfer <strong>' + rupiah(r.total) + '</strong> (' + esc(r.jumlah) + ' peserta) ke rekening berikut, lalu unggah foto bukti transfernya.</p>' +
+        (tolak ? '<p class="pay-msg err">' + esc(r.catatan || 'Bukti tidak sesuai. Silakan unggah ulang.') + '</p>' : '') +
+        rekeningHtml(r.total);
+    var upload = verif ? '' :
+      '<div class="up"><label for="bukti">Foto bukti transfer (JPG/PNG)</label><input type="file" id="bukti" accept="image/*">' +
+      '<img id="prev" alt="" style="display:none;max-width:100%;max-height:260px;margin-top:8px;border-radius:8px;border:1px solid var(--line)">' +
+      '<button class="primary" id="btnUp" type="button" style="margin-top:10px">Kirim bukti transfer</button></div>';
+    panel('<div class="tick wait">' + (verif ? '🕒' : '⏳') + '</div><h2 style="margin:0">' + judul + '</h2>' + isi +
+      '<p>Kode pendaftaran Anda:</p><div class="kode">' + esc(r.kode) + '</div>' + upload +
       '<div class="pay-msg" id="payMsg" role="status" aria-live="polite"></div>' +
-      '<button class="primary" id="btnBayar" type="button">Bayar Sekarang</button><div id="payAlt" class="acts"></div>' +
-      '<p class="hint">Simpan kode di atas. Bila pembayaran terputus, buka kembali halaman ini dan klik "Cek status".</p>' +
-      '<div class="acts"><button class="btn alt" id="btnCek" type="button">Saya sudah bayar, cek status</button>' +
+      '<p class="hint">Simpan kode di atas. Untuk melihat status, buka kembali halaman ini lalu klik "Cek status".</p>' +
+      '<div class="acts"><button class="btn alt" id="btnCek" type="button">Cek status</button>' +
       '<button class="btn alt" id="btnBaru" type="button">Daftarkan orang lain</button></div>');
-    $('btnBayar').addEventListener('click', function () { startPay(); });
+    pasangSalin();
+    if ($('bukti')) {
+      $('bukti').addEventListener('change', function () {
+        var f = this.files && this.files[0], p = $('prev');
+        if (f && /^image\//.test(f.type)) { p.src = URL.createObjectURL(f); p.style.display = 'block'; } else p.style.display = 'none';
+      });
+      $('btnUp').addEventListener('click', kirimBukti);
+    }
     $('btnCek').addEventListener('click', function () { setMsg('Memeriksa status…'); checkStatus(false); });
     $('btnBaru').addEventListener('click', resetAll);
+    if (verif) startPolling();
   }
   function showPaid(r) {
     stopPolling();
     var wa = String(C.kontakPanitiaWA || '').replace(/\D/g, '');
     if (wa) wa = wa.charAt(0) === '0' ? '62' + wa.slice(1) : wa;
-    var teks = "Assalamu'alaikum, saya " + r.nama + (r.angkatan ? ' (angkatan ' + r.angkatan + ')' : '') + ', nomor peserta ' + r.nomor + '. Pembayaran reuni sudah berhasil.';
+    var teks = "Assalamu'alaikum, saya " + r.nama + (r.angkatan ? ' (angkatan ' + r.angkatan + ')' : '') + ', nomor peserta ' + r.nomor + '. Pembayaran reuni sudah terverifikasi.';
     var acts = '<button class="btn" id="btnSalin" type="button">Salin nomor peserta</button>';
     if (wa) acts += '<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(teks) + '">Hubungi ' + esc(C.kontakPanitiaNama || 'panitia') + '</a>';
     if (/^https?:\/\//i.test(C.linkGrupWA || '')) acts += '<a class="btn alt" target="_blank" rel="noopener" href="' + esc(C.linkGrupWA) + '">Gabung grup WhatsApp alumni</a>';
     acts += '<button class="btn alt" id="btnBaru" type="button">Daftarkan orang lain</button>';
-    panel('<div class="tick">✓</div><h2 style="margin:0">Pembayaran berhasil</h2>' +
+    panel('<div class="tick">✓</div><h2 style="margin:0">Pembayaran terverifikasi</h2>' +
       '<p>Terima kasih, <strong>' + esc(r.nama) + '</strong>. Kontribusi ' + rupiah(r.total) + ' (' + esc(r.jumlah) + ' peserta) sudah kami terima.</p>' +
       '<p>Nomor peserta Anda:</p><div class="kode nomor" id="sNomor">' + esc(r.nomor) + '</div>' +
       '<p class="hint">Kode pendaftaran: ' + esc(r.kode) + '. Tunjukkan nomor peserta saat registrasi di hari acara. Konfirmasi juga dikirim ke email Anda.</p>' +
@@ -204,99 +236,59 @@
       var n = r.nomor;
       (navigator.clipboard ? navigator.clipboard.writeText(n) : Promise.reject()).then(function () { toast('Nomor peserta disalin'); }, function () { toast('Salin manual: ' + n); });
     });
-    toast('✓ Pembayaran berhasil. Nomor peserta: ' + r.nomor);
+    toast('✓ Pembayaran terverifikasi. Nomor peserta: ' + r.nomor);
   }
   function toast(t) {
     var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t;
     document.body.appendChild(d); setTimeout(function () { d.remove(); }, 5000);
   }
   function resetAll() {
-    stopPolling(); store(null); state.kode = null; state.token = null;
+    stopPolling(); store(null); state.kode = null;
     $('form').reset(); updateTotal();
     $('success').style.display = 'none'; $('success').innerHTML = '';
     $('form').style.display = ''; $('counter').style.display = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // ---------- pembayaran Snap ----------
-  function loadSnap() {
-    if (window.snap) return Promise.resolve();
-    if (state.snapLoading) return state.snapLoading;
-    var m = C.midtrans || {};
-    if (!m.clientKey || /XXXX/.test(m.clientKey)) return Promise.reject(new Error('Pembayaran belum dikonfigurasi (Client Key Midtrans belum diisi di config.js).'));
-    state.snapLoading = new Promise(function (res, rej) {
-      var s = document.createElement('script');
-      s.src = (m.mode === 'production' ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com') + '/snap/snap.js';
-      s.setAttribute('data-client-key', m.clientKey);
-      s.onload = res;
-      s.onerror = function () { state.snapLoading = null; rej(new Error('Gagal memuat layanan pembayaran. Periksa koneksi internet lalu klik Bayar Sekarang.')); };
-      document.head.appendChild(s);
-    });
-    return state.snapLoading;
-  }
-  function ambilToken() {
-    if (state.token) return Promise.resolve(state.token);
-    return apiPost({ action: 'bayar', kode: state.kode }).then(function (r) {
-      if (!r.ok) throw new Error(r.error || 'Gagal membuat tagihan.');
-      if (r.status === 'LUNAS') { var e = new Error('paid'); e.paid = r; throw e; }
-      state.redirectUrl = r.redirectUrl || state.redirectUrl;
-      return r.token;
+  // ---------- unggah bukti transfer ----------
+  function perkecil(file) { // kecilkan foto di browser (maks 1400 px, JPEG) agar cepat dan di bawah 2 MB
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        var q = 0.82, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 2.4 * 1024 * 1024 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Foto tidak dapat dibaca. Pilih foto JPG atau PNG.')); };
+      img.src = url;
     });
   }
-  function showAlt() {
-    var a = $('payAlt');
-    if (a && state.redirectUrl) a.innerHTML = '<p class="hint">Pop-up tidak muncul? </p><a class="btn alt" target="_blank" rel="noopener" href="' + esc(state.redirectUrl) + '">Bayar lewat halaman Midtrans</a>';
+  function kirimBukti() {
+    var f = $('bukti').files && $('bukti').files[0], b = $('btnUp');
+    if (!f) { setMsg('Pilih foto bukti transfer terlebih dahulu.', true); return; }
+    if (!/^image\//.test(f.type)) { setMsg('File harus berupa foto.', true); return; }
+    b.disabled = true; b.textContent = 'Mengirim…'; setMsg('Mengirim bukti transfer…');
+    perkecil(f).then(function (d) {
+      return apiPost({ action: 'upload', kode: state.kode, mime: 'image/jpeg', data: d.split(',')[1] });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'Gagal mengirim bukti.');
+      if (r.status === 'LUNAS') { showPaid(r); return; }
+      toast('Bukti transfer terkirim');
+      showPending(r);
+    }).catch(function (e) { b.disabled = false; b.textContent = 'Kirim bukti transfer'; setMsg(e.message, true); });
   }
-  function watchPopup() {
-    setTimeout(function () {
-      var f = document.querySelector('iframe#snap-midtrans, iframe[src*="midtrans.com"]');
-      if (f && f.offsetWidth > 0 && f.offsetHeight > 0) return;
-      try { console.warn('Snap: pop-up tidak terdeteksi. snap =', typeof window.snap); } catch (e) {}
-      showAlt();
-      setMsg('Pop-up pembayaran tidak muncul (mungkin diblokir ekstensi browser). Gunakan tombol "Bayar lewat halaman Midtrans" di bawah.', true);
-    }, 3000);
-  }
-  function redirectMode() { return ((C.midtrans || {}).metode || 'popup') === 'redirect'; }
-  function startPay() {
-    var b = $('btnBayar'); if (b) b.disabled = true;
-    setMsg('Membuka pembayaran…');
-    if (redirectMode()) {
-      return ambilToken().then(function () {
-        if (!state.redirectUrl) throw new Error('Tautan pembayaran belum tersedia. Klik Bayar Sekarang sekali lagi.');
-        setMsg('Mengalihkan ke halaman pembayaran Midtrans…');
-        window.location.href = state.redirectUrl;
-      }).catch(function (e) {
-        if (b) b.disabled = false;
-        if (e && e.paid) { showPaid(e.paid); return; }
-        state.token = null;
-        setMsg(e.message, true);
-      });
-    }
-    return Promise.all([ambilToken(), loadSnap()]).then(function (a) {
-      if (b) b.disabled = false;
-      setMsg('');
-      showAlt();
-      watchPopup();
-      window.snap.pay(a[0], {
-        onSuccess: function () { setMsg('Pembayaran diterima. Memverifikasi…'); startPolling(); },
-        onPending: function () { setMsg('Menunggu pembayaran Anda selesai (transfer VA / QRIS). Halaman ini otomatis terbarui.'); startPolling(); },
-        onError: function () { state.token = null; setMsg('Pembayaran gagal. Klik Bayar Sekarang untuk mencoba lagi.', true); },
-        onClose: function () { setMsg('Jendela pembayaran ditutup. Klik "Bayar Sekarang" bila ingin melanjutkan.'); checkStatus(true); }
-      });
-    }).catch(function (e) {
-      if (b) b.disabled = false;
-      if (e && e.paid) { showPaid(e.paid); return; }
-      setMsg(e.message, true);
-      showAlt();
-    });
-  }
+
+  // ---------- pemeriksaan status ----------
   function startPolling() {
     stopPolling(); var n = 0;
     state.poll = setInterval(function () {
-      if (++n > 150) { stopPolling(); setMsg('Pembayaran belum terdeteksi. Setelah membayar, klik "Saya sudah bayar, cek status".'); return; }
+      if (++n > 240) { stopPolling(); return; }
       checkStatus(true);
-    }, 4000);
-    checkStatus(true);
+    }, 15000);
   }
   function stopPolling() { if (state.poll) { clearInterval(state.poll); state.poll = null; } }
   function checkStatus(silent) {
@@ -305,17 +297,17 @@
     return apiGet({ action: 'status', kode: state.kode }).then(function (r) {
       if (!r.ok) throw new Error(r.error || 'Gagal memeriksa status.');
       if (r.status === 'LUNAS') { showPaid(r); return; }
-      if (r.status === 'KADALUARSA') { state.token = null; stopPolling(); setMsg('Tagihan kedaluwarsa. Klik "Bayar Sekarang" untuk membuat tagihan baru.', true); }
-      else if (r.status === 'GAGAL') { state.token = null; stopPolling(); setMsg('Pembayaran gagal atau dibatalkan. Klik "Bayar Sekarang" untuk mencoba lagi.', true); }
-      else if (!silent) setMsg('Pembayaran belum terdeteksi. Bila sudah membayar, tunggu sebentar lalu cek lagi.');
+      if (r.status === 'DITOLAK' || (r.status === 'MENUNGGU BAYAR' && state.lastStatus === 'MENUNGGU VERIFIKASI')) { state.lastStatus = r.status; showPending(r); return; }
+      state.lastStatus = r.status;
+      if (!silent) setMsg(r.status === 'MENUNGGU VERIFIKASI' ? 'Bukti Anda masih diperiksa panitia. Mohon tunggu.' : 'Bukti transfer belum diunggah.');
     }).catch(function (e) { if (!silent) setMsg(e.message, true); })
       .then(function () { state.checking = false; });
   }
   function muatKode(kode, tampilkanError) {
     return apiGet({ action: 'status', kode: kode }).then(function (r) {
       if (!r.ok) { if (tampilkanError) alert(r.error || 'Kode tidak ditemukan.'); store(null); return; }
-      state.kode = kode; store(kode);
-      if (r.status === 'LUNAS') showPaid(r); else { state.token = null; showPending(r); if (/[?&](order_id|transaction_status|status_code)=/.test(location.search)) { setMsg('Memeriksa status pembayaran…'); startPolling(); } }
+      state.kode = kode; state.lastStatus = r.status; store(kode);
+      if (r.status === 'LUNAS') showPaid(r); else showPending(r);
     }).catch(function (e) { if (tampilkanError) alert(e.message); });
   }
 
