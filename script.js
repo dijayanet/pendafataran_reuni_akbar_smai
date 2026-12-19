@@ -256,9 +256,22 @@
       setMsg('Pop-up pembayaran tidak muncul (mungkin diblokir ekstensi browser). Gunakan tombol "Bayar lewat halaman Midtrans" di bawah.', true);
     }, 3000);
   }
+  function redirectMode() { return ((C.midtrans || {}).metode || 'popup') === 'redirect'; }
   function startPay() {
     var b = $('btnBayar'); if (b) b.disabled = true;
     setMsg('Membuka pembayaran…');
+    if (redirectMode()) {
+      return ambilToken().then(function () {
+        if (!state.redirectUrl) throw new Error('Tautan pembayaran belum tersedia. Klik Bayar Sekarang sekali lagi.');
+        setMsg('Mengalihkan ke halaman pembayaran Midtrans…');
+        window.location.href = state.redirectUrl;
+      }).catch(function (e) {
+        if (b) b.disabled = false;
+        if (e && e.paid) { showPaid(e.paid); return; }
+        state.token = null;
+        setMsg(e.message, true);
+      });
+    }
     return Promise.all([ambilToken(), loadSnap()]).then(function (a) {
       if (b) b.disabled = false;
       setMsg('');
@@ -302,7 +315,7 @@
     return apiGet({ action: 'status', kode: kode }).then(function (r) {
       if (!r.ok) { if (tampilkanError) alert(r.error || 'Kode tidak ditemukan.'); store(null); return; }
       state.kode = kode; store(kode);
-      if (r.status === 'LUNAS') showPaid(r); else { state.token = null; showPending(r); }
+      if (r.status === 'LUNAS') showPaid(r); else { state.token = null; showPending(r); if (/[?&](order_id|transaction_status|status_code)=/.test(location.search)) { setMsg('Memeriksa status pembayaran…'); startPolling(); } }
     }).catch(function (e) { if (tampilkanError) alert(e.message); });
   }
 
