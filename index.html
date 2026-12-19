@@ -8,6 +8,17 @@
 <meta name="description" content="Formulir pendaftaran Reuni Akbar Alumni SMA Unggulan Al-Mizan (semua angkatan).">
 <meta property="og:title" content="Daftar Reuni Akbar Alumni SMA Unggulan Al-Mizan">
 <meta property="og:description" content="Mari berkumpul kembali. Daftarkan diri Anda sekarang.">
+<!-- Konfigurasi dimuat lebih dulu, lalu Midtrans Snap (sesuai dokumentasi Midtrans: snap.js di <head> dengan data-client-key).
+     Client Key dan mode diambil dari config.js, jadi cukup diisi di satu tempat. -->
+<script src="config.js"></script>
+<script>
+(function () {
+  var m = (window.REUNI_CONFIG || {}).midtrans || {};
+  if (!m.clientKey || /XXXX/.test(m.clientKey)) return; // belum diisi: script.js akan menampilkan pesannya
+  var base = m.mode === "production" ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
+  document.write('<script src="' + base + '/snap/snap.js" data-client-key="' + String(m.clientKey).replace(/[^\w-]/g, "") + '"><\/script>');
+})();
+</script>
 <style>
 :root{--g9:#0f3d2e;--g7:#1b5e46;--g5:#2f8f6b;--g1:#e7f4ee;--gold:#c8962e;--ink:#1d2b26;--mut:#5d6f67;--line:#d5e3dc;--err:#b3261e;--bg:#f6faf8}
 *{box-sizing:border-box}
@@ -185,7 +196,6 @@ button.primary:disabled{opacity:.6;cursor:wait}
     Seluruh hak cipta dilindungi.</p>
 </footer>
 
-<script src="config.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
