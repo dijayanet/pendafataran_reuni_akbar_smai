@@ -8,7 +8,7 @@ window.REUNI_CONFIG = {
   waktu: "08.00 WIB – selesai",          // CONTOH SEMENTARA
   tempat: "Aula SMA Islam Al-Mizan, Jatiwangi", // CONTOH SEMENTARA
   batasDaftar: "Sabtu, 27 Februari 2027",       // CONTOH SEMENTARA (kosongkan bila tidak ada)
-  tahunLulusAwal: 1990,                  // SAMAKAN dengan TAHUN_AWAL di Code.gs
+  tahunLulusAwal: 2005,                  // SAMAKAN dengan TAHUN_AWAL di Code.gs
   tahunLulusAkhir: new Date().getFullYear(), // Code.gs memakai tahun berjalan juga
   kontakPanitiaNama: "Panitia Reuni",
   kontakPanitiaWA: "082321662862",       // format 628xxxxxxxxxx atau 08xxxxxxxxxx; kosong = tombol konfirmasi tidak tampil
