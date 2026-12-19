@@ -111,7 +111,7 @@
       if (!x[1]) return; var s = document.createElement('span'); s.className = 'chip'; s.textContent = x[0] + ' ' + x[1]; info.appendChild(s);
     });
     if (C.batasDaftar) $('batas').textContent = 'Batas pendaftaran: ' + C.batasDaftar;
-    isiTahun(C.tahunLulusAwal || 1990, C.tahunLulusAkhir || new Date().getFullYear());
+    isiTahun(C.tahunLulusAwal || 2005, C.tahunLulusAkhir || new Date().getFullYear());
     $('tglLahir').max = today();
     $('tahunMulai').max = $('tahunSelesai').max = new Date().getFullYear();
     updateTotal();
