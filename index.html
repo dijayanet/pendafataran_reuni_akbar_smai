@@ -33,6 +33,7 @@ label .req{color:var(--err)}
 .field{margin-bottom:14px}
 input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:3px solid rgba(47,143,107,.25);border-color:var(--g5)}
+input:disabled{background:#eef3f0;color:var(--mut)}
 .hint{font-size:.82rem;color:var(--mut);margin-top:4px}
 .err{color:var(--err);font-size:.82rem;margin-top:4px;display:none}
 .invalid input,.invalid select,.invalid textarea{border-color:var(--err)}
@@ -109,7 +110,7 @@ button.primary:disabled{opacity:.6;cursor:wait}
       </fieldset>
 
       <fieldset>
-        <legend>Kontak dan Profesi</legend>
+        <legend>Kontak</legend>
         <div class="row">
           <div class="field"><label for="wa">No. HP (WhatsApp) <span class="req">*</span></label>
             <input id="wa" name="wa" type="tel" inputmode="tel" required maxlength="20" placeholder="08xxxxxxxxxx" autocomplete="tel">
@@ -122,9 +123,81 @@ button.primary:disabled{opacity:.6;cursor:wait}
           <input id="medsos" name="medsos" required maxlength="120" placeholder="Contoh: IG @namaanda, FB Nama Anda, TikTok @namaanda">
           <div class="hint">Boleh diisi lebih dari satu akun.</div>
           <div class="err">Akun media sosial wajib diisi.</div></div>
-        <div class="field"><label for="profesi">Profesi <span class="req">*</span></label>
-          <input id="profesi" name="profesi" required maxlength="100" placeholder="Contoh: Guru, wiraswasta, dokter (sebutkan instansi bila ada)">
-          <div class="err">Profesi wajib diisi.</div></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Pekerjaan Saat Ini</legend>
+        <div class="field"><label for="profesi">Profesi / pekerjaan sekarang <span class="req">*</span></label>
+          <select id="profesi" name="profesi" required>
+            <option value="">Pilih profesi</option>
+            <option>Guru</option><option>Dosen</option><option>PNS/ASN</option><option>Karyawan Swasta</option>
+            <option>Wiraswasta</option><option>TNI/Polri</option><option>Tenaga Kesehatan</option>
+            <option>Ibu Rumah Tangga</option><option>Belum Bekerja</option><option>Lainnya</option>
+          </select>
+          <div class="err">Pilih profesi.</div></div>
+        <div class="field" id="profesiLainWrap" style="display:none"><label for="profesiLain">Tulis profesi Anda <span class="req">*</span></label>
+          <input id="profesiLain" maxlength="60">
+          <div class="err">Tulis profesi Anda.</div></div>
+        <div class="field"><label for="instansi">Nama instansi / sekolah / tempat bekerja <span class="req rq">*</span></label>
+          <input id="instansi" name="instansi" maxlength="100">
+          <div class="err">Nama instansi wajib diisi.</div></div>
+        <div class="field"><label for="alamatKerja">Alamat tempat bekerja <span class="req rq">*</span></label>
+          <input id="alamatKerja" name="alamatKerja" maxlength="200" placeholder="Jalan, kecamatan, kota/kabupaten">
+          <div class="err">Alamat tempat bekerja wajib diisi.</div></div>
+        <div class="row">
+          <div class="field"><label for="tahunMulai">Tahun mulai bekerja <span class="req rq">*</span></label>
+            <input id="tahunMulai" name="tahunMulai" type="number" inputmode="numeric" min="1950" placeholder="Contoh: 2015">
+            <div class="err">Isi tahun mulai yang valid.</div></div>
+          <div class="field"><label for="tahunSelesai">Tahun selesai bekerja <span class="req rq">*</span></label>
+            <input id="tahunSelesai" name="tahunSelesai" type="number" inputmode="numeric" min="1950" placeholder="Contoh: 2022">
+            <div class="err">Isi tahun selesai yang valid.</div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="masihKerja"> <span>Saya masih bekerja di tempat yang sama sampai sekarang</span></label>
+        <div class="hint" id="kerjaHint"></div>
+      </fieldset>
+
+      <fieldset id="dokFs">
+        <legend>Dokumen Arsip Sekolah</legend>
+        <p class="hint" style="margin:0 0 12px">Maksimal 2 MB per file. Foto dari HP dikompres otomatis. PDF harus sudah di bawah 2 MB. Dokumen disimpan di penyimpanan tertutup milik panitia/sekolah.</p>
+        <div id="dokBlock">
+          <div class="field dok" data-j="foto">
+            <label for="f_foto">Pas foto 3x4 atau 4x6 (JPG/PNG) <span class="req">*</span></label>
+            <input type="file" id="f_foto" accept="image/jpeg,image/png">
+            <div class="crop" id="cropBox" style="display:none">
+              <canvas id="cropCv" width="300" height="400"></canvas>
+              <label for="cropZoom">Zoom</label>
+              <input type="range" id="cropZoom" min="1" max="3" step="0.02" value="1">
+              <div class="hint">Geser foto, lalu atur zoom sampai wajah pas di tengah. Hasil potongan inilah yang disimpan dan dipakai di kartu peserta.</div>
+            </div>
+            <div class="hint">Dipakai untuk Kartu Peserta dan arsip alumni.</div>
+            <div class="dst" id="st_foto" aria-live="polite"></div>
+            <button type="button" class="btn alt mini upbtn" data-up="foto">Unggah</button><button type="button" class="btn alt mini ganti" data-ganti="foto">Ganti file</button>
+            <div class="err">Pilih pas foto.</div>
+          </div>
+          <div class="field dok" data-j="ktp">
+            <label for="f_ktp">KTP (JPG/PNG/PDF) <span class="req">*</span></label>
+            <input type="file" id="f_ktp" accept="image/jpeg,image/png,application/pdf">
+            <div class="hint">Dipakai untuk mencocokkan identitas alumni di arsip sekolah.</div>
+            <div class="dst" id="st_ktp" aria-live="polite"></div>
+            <button type="button" class="btn alt mini upbtn" data-up="ktp">Unggah</button><button type="button" class="btn alt mini ganti" data-ganti="ktp">Ganti file</button>
+            <div class="err">Pilih file KTP.</div>
+          </div>
+          <div class="field dok" data-j="ijazah">
+            <label for="f_ijazah">Ijazah terakhir / ijazah SMA Al-Mizan (JPG/PNG/PDF) <span class="req">*</span></label>
+            <input type="file" id="f_ijazah" accept="image/jpeg,image/png,application/pdf">
+            <div class="hint">Dipakai untuk memastikan Anda benar alumni dan mencatat tahun lulus di arsip.</div>
+            <div class="dst" id="st_ijazah" aria-live="polite"></div>
+            <button type="button" class="btn alt mini upbtn" data-up="ijazah">Unggah</button><button type="button" class="btn alt mini ganti" data-ganti="ijazah">Ganti file</button>
+            <div class="err">Pilih file ijazah.</div>
+          </div>
+          <div class="field dok" data-j="kk">
+            <label for="f_kk">Kartu Keluarga (JPG/PNG/PDF), tidak wajib</label>
+            <input type="file" id="f_kk" accept="image/jpeg,image/png,application/pdf">
+            <div class="hint">Dipakai untuk melengkapi data keluarga alumni di arsip. Boleh dilewati.</div>
+            <div class="dst" id="st_kk" aria-live="polite"></div>
+            <button type="button" class="btn alt mini upbtn" data-up="kk">Unggah</button><button type="button" class="btn alt mini ganti" data-ganti="kk">Ganti file</button>
+          </div>
+        </div>
       </fieldset>
 
       <fieldset>
@@ -151,7 +224,7 @@ button.primary:disabled{opacity:.6;cursor:wait}
       <div class="hp" aria-hidden="true"><label>Jangan diisi <input name="website" tabindex="-1" autocomplete="off"></label></div>
 
       <label class="check" id="setujuWrap"><input type="checkbox" id="setuju" required>
-        <span>Saya menyetujui data ini dipakai panitia hanya untuk keperluan reuni (daftar hadir, komunikasi, dan konsumsi). <span class="req">*</span></span></label>
+        <span>Saya menyetujui data dan dokumen saya disimpan oleh sekolah untuk keperluan arsip alumni dan tidak dibagikan ke pihak lain. <span class="req">*</span></span></label>
       <div class="err" id="setujuErr" style="margin:-4px 0 12px">Persetujuan wajib dicentang.</div>
 
       <button class="primary" id="kirim" type="submit">Daftar Sekarang</button>
@@ -160,11 +233,20 @@ button.primary:disabled{opacity:.6;cursor:wait}
     <div class="success" id="success" role="status">
       <div class="tick">✓</div>
       <h2 style="margin:0">Pendaftaran berhasil</h2>
-      <p>Terima kasih, <strong id="sNama"></strong>. Simpan kode pendaftaran Anda:</p>
-      <div class="kode" id="sKode"></div>
-      <p class="hint" id="sBiaya"></p>
-      <div id="sAksi"></div>
     </div>
+  </div>
+
+  <div class="card" id="cekCard" style="display:none;margin-top:16px">
+    <h2 style="margin:0 0 6px;color:var(--g9)">Cek Status &amp; Ambil Kartu</h2>
+    <p class="hint" style="margin:0 0 14px">Masukkan No. HP yang dipakai saat mendaftar dan kode pendaftaran Anda. Keduanya harus cocok.</p>
+    <form id="cekForm" novalidate>
+      <div class="alert" id="cekAlert" role="alert" style="position:static"></div>
+      <div class="field"><label for="cekWa">No. HP (WhatsApp) saat mendaftar</label>
+        <input id="cekWa" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx" autocomplete="tel"></div>
+      <div class="field"><label for="cekKode">Kode pendaftaran</label>
+        <input id="cekKode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="RAXXXXXX"></div>
+      <button class="primary" id="cekBtn" type="submit">Cek status</button>
+    </form>
   </div>
 </main>
 
@@ -186,6 +268,9 @@ button.primary:disabled{opacity:.6;cursor:wait}
     Seluruh hak cipta dilindungi.</p>
 </footer>
 
+<!-- Pustaka untuk QR code dan PDF kartu (dimuat dari cdnjs) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
