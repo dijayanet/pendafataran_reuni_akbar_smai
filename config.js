@@ -15,8 +15,9 @@ window.REUNI_CONFIG = {
   biayaPerPeserta: 150000,               // hanya untuk tampilan total; nominal resmi dihitung ulang di Code.gs
   // ====== PEMBAYARAN MIDTRANS (Snap pop-up) ======
   midtrans: {
+    metode: "redirect",                  // "redirect" = pindah ke halaman bayar Midtrans (tanpa Client Key); "popup" = pop-up Snap (perlu Client Key)
     mode: "sandbox",                     // "sandbox" = uji coba, "production" = uang sungguhan (setelah akun Midtrans aktif)
-    clientKey: "Mid-client-uASFai9EcUvVOKE_"  // Client Key SAJA. Server Key JANGAN ditaruh di file ini
+    clientKey: "SB-Mid-client-XXXXXXXXXXXX"  // Client Key SAJA. Server Key JANGAN ditaruh di file ini
   },
   // URL Web App Google Apps Script
   apiUrl: "https://script.google.com/macros/s/AKfycbze8uwcThkux-iSYzHquX9dXGodA6jNBpXd2qkLTq4F_FLgYI6bL9MDYMY0kGxE-wAB/exec"
